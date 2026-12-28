@@ -1,0 +1,68 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>One Good Turn</title>
+<meta name="claude:search" content="One Good Turn is a one-button driving game about an ice machine that only turns left. Hold to turn, let go to run straight, and bank off the boards when you need to go right. Polish the rink before the buzzer, give the junior penguins a lift, dodge a hat trick of hats, then face a machine that only turns right. When the lights go down, the ice shows the line you drew. For phone or computer, about four minutes a game.">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover, user-scalable=no">
+<meta name="theme-color" content="#123a33">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Shrikhand&display=swap">
+<style>
+  :root { --ink:#0d2b27; --cream:#fff3dc; --red:#e8442e; --sun:#f7b52c; --teal:#58b9bd; }
+  * { box-sizing:border-box; margin:0; -webkit-tap-highlight-color:transparent; }
+  html,body { height:100%; overflow:hidden; background:#123a33; touch-action:none; user-select:none; -webkit-user-select:none; overscroll-behavior:none; }
+  body { font-family:Shrikhand,'Cooper Black','Arial Black',Georgia,serif; color:var(--cream); cursor:pointer; }
+  canvas { position:fixed; inset:0; width:100%; height:100%; display:block; }
+  #hud { position:fixed; inset:0; pointer-events:none; }
+  .ink { text-shadow:0 2px 0 var(--ink), 2px 0 0 var(--ink), -2px 0 0 var(--ink), 0 -2px 0 var(--ink), 0 4px 0 var(--ink); }
+  #top { position:absolute; left:0; right:0; top:calc(10px + env(safe-area-inset-top)); display:flex; justify-content:center; opacity:0; transition:opacity .3s; }
+  #top.on { opacity:1; }
+  #board { display:grid; grid-template-columns:auto 1fr; align-items:center; column-gap:14px; width:min(88vw,430px); padding:7px 16px 9px; background:var(--ink); border-radius:14px; }
+  #clock { font-size:34px; min-width:74px; line-height:1; font-variant-numeric:tabular-nums; }
+  #clock.hot { color:var(--sun); }
+  #bar { position:relative; height:20px; border-radius:10px; background:#28524b; overflow:hidden; }
+  #fill { position:absolute; inset:0; width:0; background:var(--teal); border-radius:10px; }
+  #fill.made { background:var(--sun); }
+  #mark { position:absolute; top:0; bottom:0; width:4px; margin-left:-2px; background:var(--cream); }
+  #nums { grid-column:1/3; display:flex; justify-content:space-between; font-size:17px; line-height:1; margin-top:7px; font-variant-numeric:tabular-nums; }
+  #mult { color:var(--sun); display:inline-block; }
+  .pop { animation:pop .35s; }
+  @keyframes pop { 0%{transform:scale(1.7) rotate(-6deg)} 100%{transform:none} }
+  #sound { position:absolute; right:max(8px,env(safe-area-inset-right)); bottom:calc(6px + env(safe-area-inset-bottom)); width:44px; height:44px; padding:10px; background:none; border:0; pointer-events:auto; cursor:pointer; }
+  #sound path { fill:none; stroke:var(--cream); stroke-width:2.600; stroke-linecap:round; stroke-linejoin:round; } #sound .body { fill:var(--cream); }
+  #sound.off .wave { display:none; } #sound:not(.off) .cross { display:none; }
+  #banner { position:absolute; left:16px; right:16px; top:16%; text-align:center; opacity:0; }
+  #banner b { display:block; font-weight:400; font-size:min(10vw,58px); line-height:1.05; } #banner span { display:block; margin-top:8px; font-size:min(5vw,25px); line-height:1.2; }
+  #banner.go { animation:banner 3.1s both; } #banner.quick { animation:banner 1.5s both; }
+  @keyframes banner { 0%{opacity:0;transform:translateX(40vw) skewX(-14deg)} 10%{opacity:1;transform:none} 86%{opacity:1;transform:none} 100%{opacity:0;transform:translateX(-40vw) skewX(-14deg)} }
+  .word { position:absolute; left:0; top:0; white-space:nowrap; font-size:22px; opacity:0; will-change:transform,opacity; }
+  #card { position:absolute; inset:0; display:flex; flex-direction:column; align-items:center; text-align:center; padding:calc(5vh + env(safe-area-inset-top)) 18px calc(4vh + env(safe-area-inset-bottom)); opacity:0; transition:opacity .4s; }
+  #card.on { opacity:1; }
+  #logo { width:min(86vw,470px,56vh); overflow:visible; display:none; } .title #logo { display:block; }
+  #head { font-size:min(13vw,68px); line-height:1; } .title #head { display:none; }
+  #sub { margin-top:12px; font-size:min(5vw,25px); line-height:1.25; max-width:20em; white-space:pre-line; }
+  #go { margin-top:auto; padding:12px 28px 14px; font-size:23px; color:var(--ink); background:var(--sun); border-radius:14px; box-shadow:0 5px 0 var(--ink); animation:bob .9s infinite alternate ease-in-out; }
+  @keyframes bob { to { transform:translateY(-5px) } }
+  @media (min-aspect-ratio:1/1) { #logo { width:min(40vw,440px,62vh); } #card.title { align-items:flex-start; padding-left:max(4vw,24px); text-align:left; } #banner { top:17%; } }
+  @media (prefers-reduced-motion:reduce) { #go { animation:none } }
+</style>
+<script type="importmap">{ "imports": {
+  "three": "https://cdn.jsdelivr.net/npm/three@0.187.0/build/three.module.js",
+  "three/addons/": "https://cdn.jsdelivr.net/npm/three@0.187.0/examples/jsm/" } }</script>
+</head>
+<body>
+<div id="hud">
+  <div id="top"><div id="board"><div id="clock">0:00</div><div id="bar"><div id="fill"></div><div id="mark"></div></div><div id="nums"><span id="pct">0%</span><span id="mult"></span><span id="score">0</span></div></div></div>
+  <div id="banner" class="ink"><b></b><span></span></div>
+  <div id="card">
+    <svg id="logo" viewBox="0 0 440 300" role="img" aria-label="One Good Turn"></svg>
+    <h1 id="head" class="ink" style="font-weight:400"></h1>
+    <p id="sub" class="ink"></p>
+    <div id="go"></div>
+  </div>
+  <button id="sound" aria-label="Sound on or off"><svg viewBox="0 0 24 24"><path class="body" d="M3 9.500h4L12 5v14l-5-4.500H3z"/><path class="wave" d="M15.500 9a4.200 4.200 0 0 1 0 6M18.300 6.300a8 8 0 0 1 0 11.400"/><path class="cross" d="M16 9.500l5 5M21 9.500l-5 5"/></svg></button>
+</div>
+<script type="module" src="./main.js"></script>
+</body>
+</html>
